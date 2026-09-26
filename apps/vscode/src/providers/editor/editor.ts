@@ -58,6 +58,10 @@ import {
 import { ExtensionHost } from "../../host";
 import { TabInputCustom } from "vscode";
 
+import { createFocusTrace } from './focus-trace';
+
+let focusTrace: ReturnType<typeof createFocusTrace> | undefined;
+
 const kVisualModeConfirmed = "visualModeConfirmed";
 
 export interface QuartoVisualEditor extends QuartoEditor {
@@ -73,6 +77,10 @@ export function activateEditor(
   lspRequest: JsonRpcRequestTransport,
   engine: MarkdownEngine
 ): Command[] {
+  focusTrace = createFocusTrace();
+  context.subscriptions.push(focusTrace);
+  focusTrace.record("extension.activate");
+
   // register the provider
   context.subscriptions.push(VisualEditorProvider.register(context, host, quartoContext, lspRequest, engine));
 
@@ -381,6 +389,18 @@ export class VisualEditorProvider implements CustomTextEditorProvider {
 
     // track disposables
     const disposables: Disposable[] = [];
+    // Observe only: do not change panel focus or selections.
+    const panelId = Date.now();
+    disposables.push(webviewPanel.webview.onDidReceiveMessage(message => {
+      if (message?.type === 'quarto-focus-trace' && typeof message.trace === 'string') {
+        focusTrace?.record('webview', { panelId, trace: message.trace });
+      }
+    }));
+    disposables.push(webviewPanel.onDidChangeViewState(event => {
+      focusTrace?.record('panel.viewState', {
+        panelId, active: event.webviewPanel.active, visible: event.webviewPanel.visible,
+      });
+    }));
 
     // get visual editor client
     const client = visualEditorClient(webviewPanel);
@@ -737,19 +757,28 @@ function focusTracker(webviewPanel: WebviewPanel, editor: VSCodeVisualEditor): D
   let hasFocus = false;
   let cancelled = false;
 
+  const trace = (event: string) => focusTrace?.record(event, {
+    hasFocus, reFocus, cancelled, active: webviewPanel.active, visible: webviewPanel.visible,
+  });
   const focusEditor = async () => {
+    trace('host.restore.begin');
     await commands.executeCommand('workbench.action.focusNextGroup');
+    trace('host.restore.afterFocusNextGroup');
     webviewPanel.reveal(webviewPanel.viewColumn, false);
+    trace('host.restore.beforeEditorFocus');
     editor.focus();
   };
 
   // if we are focused when the window loses focus then restore on re-focus
   let reFocus = false;
   const evWindow = window.onDidChangeWindowState(async (event) => {
+    trace(event.focused ? 'host.window.focus' : 'host.window.blur');
     if (!event.focused && hasFocus) {
       reFocus = true;
     } else if (event.focused && reFocus) {
+      trace('host.restore.scheduled');
       setTimeout(async () => {
+        trace('host.restore.timer');
         await focusEditor();
         reFocus = false;
       }, 200);
@@ -759,11 +788,14 @@ function focusTracker(webviewPanel: WebviewPanel, editor: VSCodeVisualEditor): D
   // periodically check for focus
   const timer = setInterval(async () => {
     // update focus state
+    const previousFocus = hasFocus;
     hasFocus = await editor.isFocused();
+    if (hasFocus !== previousFocus) trace('host.poll.focusChanged');
 
     // if focus state between the panel and editor gets out of state, do a reset
     if (webviewPanel.visible && !webviewPanel.active && !cancelled) {
       if (hasFocus && !reFocus) {
+        trace('host.poll.restore');
         focusEditor();
       }
     }

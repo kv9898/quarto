@@ -4,6 +4,8 @@
  * Copyright (C) 2022-2026 by Posit Software, PBC
  */
 
+import { traceEditorFocus } from '../api/focus-trace';
+
 import { inputRules } from 'prosemirror-inputrules';
 import { keydownHandler } from 'prosemirror-keymap';
 import { Node as ProsemirrorNode, Schema, DOMParser, ParseOptions, Slice, Fragment } from 'prosemirror-model';
@@ -830,7 +832,12 @@ export class Editor  {
   }
 
   public focus() {
+    const trace = (event: string) => traceEditorFocus(event, {
+      pmFocused: this.view.hasFocus(), selection: this.view.state.selection.toJSON(),
+    });
+    trace('pm.focus.before');
     this.view.focus();
+    trace('pm.focus.after');
   }
 
   public hasFocus() {

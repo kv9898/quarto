@@ -25,6 +25,7 @@ export * from './api/markdown-types'
 
 // some api helpers
 export * from './api/cursor';
+export * from './api/focus-trace';
 export * from './api/codeview';
 
 // main editor module

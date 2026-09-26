@@ -16,6 +16,7 @@ import { EditorView } from "@codemirror/view";
 import { EditorState, SelectionRange } from "@codemirror/state";
 
 import { 
+  traceEditorFocus,
   CodeEditorNodeView, 
   CodeEditorNodeViews, 
   CodeViewOptions, 
@@ -99,6 +100,14 @@ export const codeMirrorNodeView: (
     state,
     dispatch: (tr) => {
       
+      if (tr.selection) {
+        traceEditorFocus('cm.selection.dispatch', {
+          nodePos: typeof getPos === 'function' ? getPos() : null,
+          updating, escaping, gapCursorPending,
+          before: tr.startState.selection.toJSON(), after: tr.state.selection.toJSON(),
+          pmSelection: view.state.selection.toJSON(),
+        });
+      }
       // apply the update to codemirror
       codeMirrorView.update([tr]);
 
@@ -143,12 +152,20 @@ export const codeMirrorNodeView: (
     dom,
     
     selectNode() {
+      traceEditorFocus('cm.selectNode', { selection: codeMirrorView.state.selection.toJSON() });
       codeMirrorView.focus();
     },
 
     stopEvent: () => true,
 
     setSelection: (anchor, head) => {
+      traceEditorFocus('cm.setSelection', {
+        nodePos: typeof getPos === 'function' ? getPos() : null,
+        requested: { anchor, head }, lastUserSelection: lastUserSelection?.toJSON(),
+        selection: codeMirrorView.state.selection.toJSON(),
+        pmSelection: view.state.selection.toJSON(),
+        cmFocused: codeMirrorView.hasFocus, escaping, gapCursorPending,
+      });
 
       // if prosemirror attempts to set us to 0,0 (which it does on focus)
       // just restore our last user selection

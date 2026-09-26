@@ -13,7 +13,7 @@ import { EditorSelection } from "@codemirror/state";
 import { EditorView } from "@codemirror/view";
 import { cursorLineDown, cursorLineStart } from "@codemirror/commands";
 
-import { DispatchEvent, codeViewCellContext, kCodeViewNextLineTransaction } from "editor";
+import { traceEditorFocus, DispatchEvent, codeViewCellContext, kCodeViewNextLineTransaction } from "editor";
 
 import { Behavior, BehaviorContext, State } from ".";
 
@@ -43,6 +43,12 @@ export function trackSelectionBehavior(context: BehaviorContext): Behavior {
           // track selection changes that occur when we don't have focus
           if (tr.selectionSet && !tr.docChanged && (tr.selection instanceof TextSelection)) {
             const cmSelection = asCodeMirrorSelection(context.view, cmView, context.getPos);
+            traceEditorFocus('pm.selection.syncToCm', {
+              nodePos: typeof context.getPos === 'function' ? context.getPos() : null,
+              pmSelection: context.view.state.selection.toJSON(),
+              cmSelection: cmView.state.selection.toJSON(),
+              target: cmSelection?.toJSON() ?? 'reset-to-zero', cmFocused: cmView.hasFocus,
+            });
             context.withState(State.Updating, () => {
               if (cmSelection) {
                 cmView.dispatch({ selection: cmSelection });
