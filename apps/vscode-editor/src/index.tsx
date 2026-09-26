@@ -5,7 +5,6 @@
  */
 
 import React from "react";
-import { traceEditorFocus } from "editor";
 import { createRoot } from 'react-dom/client';
 
 import * as uuid from "uuid";
@@ -28,22 +27,6 @@ async function runEditor() {
 
     // connection to host
     const vscode = acquireVsCodeApi<unknown>();
-    window.addEventListener('quarto-focus-trace', event => {
-      if (event instanceof CustomEvent && typeof event.detail === 'string') {
-        vscode.postMessage({ type: 'quarto-focus-trace', trace: event.detail });
-      }
-    });
-    for (const type of ['focus', 'blur', 'focusin', 'focusout', 'pageshow', 'pagehide']) {
-      window.addEventListener(type, event => {
-        traceEditorFocus(`dom.${type}`, {
-          target: event.target instanceof Element ? event.target.tagName : 'window',
-        });
-      }, true);
-    }
-    document.addEventListener('visibilitychange', () => traceEditorFocus('dom.visibilitychange'));
-    document.addEventListener('keydown', () => traceEditorFocus('dom.keydown'), true);
-    document.addEventListener('selectionchange', () => traceEditorFocus('dom.selectionchange'));
-    traceEditorFocus('webview.ready', { build: 'focus-trace-v3-direct' });
     const request = visualEditorJsonRpcRequestTransport(vscode)
     const host = visualEditorHostClient(vscode, request);
 

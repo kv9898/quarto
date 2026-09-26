@@ -13,10 +13,9 @@ import { EditorView as PMEditorView, NodeView } from "prosemirror-view";
 import { TextSelection } from "prosemirror-state";
 
 import { EditorView } from "@codemirror/view";
-import { EditorState, SelectionRange, Transaction } from "@codemirror/state";
+import { EditorState, SelectionRange } from "@codemirror/state";
 
 import { 
-  traceEditorFocus,
   CodeEditorNodeView, 
   CodeEditorNodeViews, 
   CodeViewOptions, 
@@ -100,21 +99,6 @@ export const codeMirrorNodeView: (
     state,
     dispatch: (tr) => {
       
-      if (tr.selection) {
-        traceEditorFocus('cm.selection.dispatch', {
-          nodePos: typeof getPos === 'function' ? getPos() : null,
-          updating, escaping, gapCursorPending,
-          userEvent: tr.annotation(Transaction.userEvent) ?? null,
-          docChanged: tr.docChanged,
-          // Capture only unexplained resets, not ordinary typing or PM synchronization.
-          resetStack: !updating && !tr.docChanged &&
-            tr.startState.selection.main.anchor !== 0 &&
-            tr.state.selection.main.anchor === 0 && tr.state.selection.main.head === 0
-              ? new Error('CodeMirror selection reset').stack : undefined,
-          before: tr.startState.selection.toJSON(), after: tr.state.selection.toJSON(),
-          pmSelection: view.state.selection.toJSON(),
-        });
-      }
       // apply the update to codemirror
       codeMirrorView.update([tr]);
 
@@ -139,27 +123,6 @@ export const codeMirrorNodeView: (
   });
   dom.append(codeMirrorView.dom);
 
-  // Temporary experiment: avoid focusing the outer contenteditable on restoration.
-  const focusDirectly = (event: Event) => {
-    const selection = view.state.selection;
-    const pos = typeof getPos === 'function' ? getPos() : undefined;
-    if (pos === undefined || !(selection instanceof TextSelection) ||
-        selection.from < pos + 1 || selection.to > pos + 1 + node.content.size) return;
-    event.preventDefault();
-    traceEditorFocus('cm.focus.direct.before', { nodePos: pos });
-    withState(State.Updating, () => {
-      codeMirrorView.dispatch({ selection: {
-        anchor: selection.anchor - pos - 1,
-        head: selection.head - pos - 1,
-      } });
-      codeMirrorView.focus();
-    });
-    traceEditorFocus('cm.focus.direct.after', {
-      nodePos: pos, selection: codeMirrorView.state.selection.toJSON(),
-    });
-  };
-  dom.addEventListener('quarto-experiment-focus-code', focusDirectly);
-
   // initialize behaviors
   behaviorInit(behaviors, node, codeMirrorView);
 
@@ -168,6 +131,10 @@ export const codeMirrorNodeView: (
   // detection between views for gap cursor handling)
   const cmNodeView : CodeEditorNodeView = {
     isFocused: () => codeMirrorView.hasFocus,
+    focus: (anchor, head) => withState(State.Updating, () => {
+      codeMirrorView.dispatch({ selection: { anchor, head } });
+      codeMirrorView.focus();
+    }),
     getPos: typeof(getPos) === "function" ? getPos : (() => 0),
     dom,
     setGapCursorPending
@@ -180,20 +147,12 @@ export const codeMirrorNodeView: (
     dom,
     
     selectNode() {
-      traceEditorFocus('cm.selectNode', { selection: codeMirrorView.state.selection.toJSON() });
       codeMirrorView.focus();
     },
 
     stopEvent: () => true,
 
     setSelection: (anchor, head) => {
-      traceEditorFocus('cm.setSelection', {
-        nodePos: typeof getPos === 'function' ? getPos() : null,
-        requested: { anchor, head }, lastUserSelection: lastUserSelection?.toJSON(),
-        selection: codeMirrorView.state.selection.toJSON(),
-        pmSelection: view.state.selection.toJSON(),
-        cmFocused: codeMirrorView.hasFocus, escaping, gapCursorPending,
-      });
 
       // if prosemirror attempts to set us to 0,0 (which it does on focus)
       // just restore our last user selection
@@ -253,7 +212,6 @@ export const codeMirrorNodeView: (
     ignoreMutation: () => true,
     
     destroy: () => {
-      dom.removeEventListener('quarto-experiment-focus-code', focusDirectly);
       behaviorCleanup(behaviors);
       nodeViews.remove(cmNodeView);
       codeMirrorView.destroy();

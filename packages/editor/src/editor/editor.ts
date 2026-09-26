@@ -4,8 +4,6 @@
  * Copyright (C) 2022-2026 by Posit Software, PBC
  */
 
-import { traceEditorFocus } from '../api/focus-trace';
-
 import { inputRules } from 'prosemirror-inputrules';
 import { keydownHandler } from 'prosemirror-keymap';
 import { Node as ProsemirrorNode, Schema, DOMParser, ParseOptions, Slice, Fragment } from 'prosemirror-model';
@@ -832,23 +830,11 @@ export class Editor  {
   }
 
   public focus() {
-    const trace = (event: string) => traceEditorFocus(event, {
-      pmFocused: this.view.hasFocus(), selection: this.view.state.selection.toJSON(),
-    });
-    trace('pm.focus.before');
-    // Temporary experiment: let the selected code node restore focus directly.
-    const selection = this.view.state.selection;
-    if (selection instanceof TextSelection && selection.$from.depth > 0 &&
-        selection.$from.sameParent(selection.$to)) {
-      const nodeDom = this.view.nodeDOM(selection.$from.before());
-      const event = new Event('quarto-experiment-focus-code', { cancelable: true });
-      if (nodeDom && !nodeDom.dispatchEvent(event)) {
-        trace('pm.focus.directCode');
-        return;
-      }
+    // Focusing the outer contenteditable first can reset an embedded editor's
+    // DOM selection before it regains focus.
+    if (!this.extensions.focus(this.view)) {
+      this.view.focus();
     }
-    this.view.focus();
-    trace('pm.focus.after');
   }
 
   public hasFocus() {
