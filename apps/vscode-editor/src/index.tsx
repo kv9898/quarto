@@ -43,7 +43,7 @@ async function runEditor() {
     document.addEventListener('visibilitychange', () => traceEditorFocus('dom.visibilitychange'));
     document.addEventListener('keydown', () => traceEditorFocus('dom.keydown'), true);
     document.addEventListener('selectionchange', () => traceEditorFocus('dom.selectionchange'));
-    traceEditorFocus('webview.ready', { build: 'focus-trace-v2' });
+    traceEditorFocus('webview.ready', { build: 'focus-trace-v3-direct' });
     const request = visualEditorJsonRpcRequestTransport(vscode)
     const host = visualEditorHostClient(vscode, request);
 

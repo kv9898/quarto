@@ -139,6 +139,27 @@ export const codeMirrorNodeView: (
   });
   dom.append(codeMirrorView.dom);
 
+  // Temporary experiment: avoid focusing the outer contenteditable on restoration.
+  const focusDirectly = (event: Event) => {
+    const selection = view.state.selection;
+    const pos = typeof getPos === 'function' ? getPos() : undefined;
+    if (pos === undefined || !(selection instanceof TextSelection) ||
+        selection.from < pos + 1 || selection.to > pos + 1 + node.content.size) return;
+    event.preventDefault();
+    traceEditorFocus('cm.focus.direct.before', { nodePos: pos });
+    withState(State.Updating, () => {
+      codeMirrorView.dispatch({ selection: {
+        anchor: selection.anchor - pos - 1,
+        head: selection.head - pos - 1,
+      } });
+      codeMirrorView.focus();
+    });
+    traceEditorFocus('cm.focus.direct.after', {
+      nodePos: pos, selection: codeMirrorView.state.selection.toJSON(),
+    });
+  };
+  dom.addEventListener('quarto-experiment-focus-code', focusDirectly);
+
   // initialize behaviors
   behaviorInit(behaviors, node, codeMirrorView);
 
@@ -232,6 +253,7 @@ export const codeMirrorNodeView: (
     ignoreMutation: () => true,
     
     destroy: () => {
+      dom.removeEventListener('quarto-experiment-focus-code', focusDirectly);
       behaviorCleanup(behaviors);
       nodeViews.remove(cmNodeView);
       codeMirrorView.destroy();

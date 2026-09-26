@@ -836,6 +836,17 @@ export class Editor  {
       pmFocused: this.view.hasFocus(), selection: this.view.state.selection.toJSON(),
     });
     trace('pm.focus.before');
+    // Temporary experiment: let the selected code node restore focus directly.
+    const selection = this.view.state.selection;
+    if (selection instanceof TextSelection && selection.$from.depth > 0 &&
+        selection.$from.sameParent(selection.$to)) {
+      const nodeDom = this.view.nodeDOM(selection.$from.before());
+      const event = new Event('quarto-experiment-focus-code', { cancelable: true });
+      if (nodeDom && !nodeDom.dispatchEvent(event)) {
+        trace('pm.focus.directCode');
+        return;
+      }
+    }
     this.view.focus();
     trace('pm.focus.after');
   }
