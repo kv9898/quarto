@@ -11,7 +11,7 @@ export function createFocusTrace() {
   const output = window.createOutputChannel('Quarto Focus Trace');
   const stream = createWriteStream(file, { flags: 'wx' });
   stream.on('error', error => output.appendLine(`Trace file error: ${error.message}`));
-  output.appendLine(`Diagnostic build: focus-trace-v1. Log: ${file}`);
+  output.appendLine(`Diagnostic build: focus-trace-v2. Log: ${file}`);
   return {
     record(event: string, detail: object = {}) {
       const line = JSON.stringify({ received: Date.now(), event, ...detail });

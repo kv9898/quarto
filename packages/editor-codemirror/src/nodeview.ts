@@ -13,7 +13,7 @@ import { EditorView as PMEditorView, NodeView } from "prosemirror-view";
 import { TextSelection } from "prosemirror-state";
 
 import { EditorView } from "@codemirror/view";
-import { EditorState, SelectionRange } from "@codemirror/state";
+import { EditorState, SelectionRange, Transaction } from "@codemirror/state";
 
 import { 
   traceEditorFocus,
@@ -104,6 +104,13 @@ export const codeMirrorNodeView: (
         traceEditorFocus('cm.selection.dispatch', {
           nodePos: typeof getPos === 'function' ? getPos() : null,
           updating, escaping, gapCursorPending,
+          userEvent: tr.annotation(Transaction.userEvent) ?? null,
+          docChanged: tr.docChanged,
+          // Capture only unexplained resets, not ordinary typing or PM synchronization.
+          resetStack: !updating && !tr.docChanged &&
+            tr.startState.selection.main.anchor !== 0 &&
+            tr.state.selection.main.anchor === 0 && tr.state.selection.main.head === 0
+              ? new Error('CodeMirror selection reset').stack : undefined,
           before: tr.startState.selection.toJSON(), after: tr.state.selection.toJSON(),
           pmSelection: view.state.selection.toJSON(),
         });
